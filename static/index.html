@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MarkItDown</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231E40AF' stroke-width='2'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/></svg>">
+
+  <!-- Fonts: DM Sans + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <!-- Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Highlight.js -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+  <!-- Marked.js & DOMPurify -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.9/purify.min.js"></script>
+
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Minimal Header -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <i data-lucide="file-text"></i>
+        </span>
+        <span class="brand-name">MarkItDown</span>
+      </div>
+
+      <nav class="topbar-actions" aria-label="Menu utama">
+        <button id="btn-history" class="icon-pill" type="button" title="Riwayat">
+          <i data-lucide="history"></i>
+          <span>Riwayat</span>
+          <span id="history-counter" class="count-tag">0</span>
+        </button>
+        <button id="btn-ai-settings" class="icon-pill" type="button" title="Pengaturan AI Vision">
+          <i data-lucide="sliders-horizontal"></i>
+          <span>AI Vision</span>
+        </button>
+      </nav>
+    </header>
+
+    <main class="page">
+      <!-- Mode Cards & Ingestion -->
+      <section class="ingest-panel" aria-label="Sumber dokumen">
+        <div class="mode-grid" role="tablist">
+          <button class="mode-tile tile-upload active" data-tab="upload-tab" role="tab" aria-selected="true" type="button">
+            <span class="tile-icon"><i data-lucide="upload-cloud"></i></span>
+            <span class="tile-label">Upload File</span>
+          </button>
+          <button class="mode-tile tile-url" data-tab="url-tab" role="tab" aria-selected="false" type="button">
+            <span class="tile-icon"><i data-lucide="link-2"></i></span>
+            <span class="tile-label">Web URL</span>
+          </button>
+          <button class="mode-tile tile-write" data-tab="manual-tab" role="tab" aria-selected="false" type="button">
+            <span class="tile-icon"><i data-lucide="pen-line"></i></span>
+            <span class="tile-label">Tulis Langsung</span>
+          </button>
+        </div>
+
+        <div class="ingest-body">
+          <!-- Upload Tab -->
+          <div id="upload-tab" class="tab-pane active" role="tabpanel">
+            <div id="dropzone" class="dropzone">
+              <input type="file" id="file-input" multiple accept=".pdf,.docx,.xlsx,.xls,.pptx,.epub,.msg,.csv,.tsv,.json,.xml,.ipynb,.txt,.md,.log,.yaml,.yml,.jpg,.jpeg,.png,.webp,.mp3,.wav,.zip" aria-label="Pilih berkas untuk dikonversi">
+              <div class="dropzone-content">
+                <span class="drop-badge" aria-hidden="true">
+                  <i data-lucide="arrow-up-from-line"></i>
+                </span>
+                <p class="drop-title">Tarik file ke sini atau klik untuk memilih</p>
+                <p class="drop-sub">PDF, Word, Excel, PowerPoint, CSV, JSON, Audio, Gambar, ZIP</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- URL Tab -->
+          <div id="url-tab" class="tab-pane" role="tabpanel">
+            <div class="url-row">
+              <div class="input-wrap">
+                <i data-lucide="globe" class="input-icon"></i>
+                <input type="url" id="url-input" placeholder="https://..." autocomplete="off" aria-label="URL web">
+              </div>
+              <button id="btn-convert-url" class="btn-primary" type="button">
+                Konversi
+              </button>
+            </div>
+          </div>
+
+          <!-- Manual Tab -->
+          <div id="manual-tab" class="tab-pane" role="tabpanel">
+            <p class="manual-note">Ketik atau tempel Markdown langsung di editor di bawah.</p>
+          </div>
+        </div>
+
+        <!-- Processing Status -->
+        <div id="processing-bar" class="processing-bar hidden" role="status" aria-live="polite">
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="processing-title" class="processing-text">Mengonversi dokumen…</span>
+          <span id="processing-desc" class="visually-hidden"></span>
+        </div>
+      </section>
+
+      <!-- Batch Tabs (only visible when multi-file) -->
+      <section id="batch-tabs-bar" class="batch-bar hidden" aria-label="Berkas terkonversi">
+        <div class="batch-list" id="batch-tabs-container"></div>
+        <button id="btn-download-all-batch" class="btn-soft" type="button">
+          <i data-lucide="download"></i>
+          <span>Unduh semua</span>
+        </button>
+      </section>
+
+      <!-- Workspace -->
+      <section class="workspace" aria-label="Editor dan pratinjau">
+        <div class="workspace-bar">
+          <div class="bar-group">
+            <div class="doc-pill" id="current-doc-badge">
+              <span id="current-doc-name" class="doc-name">Untitled.md</span>
+              <span id="current-doc-size" class="doc-size">0 KB</span>
+            </div>
+
+            <div class="format-strip" role="toolbar" aria-label="Format Markdown">
+              <button class="tool-btn" data-action="bold" type="button" title="Tebal"><i data-lucide="bold"></i></button>
+              <button class="tool-btn" data-action="italic" type="button" title="Miring"><i data-lucide="italic"></i></button>
+              <button class="tool-btn" data-action="h1" type="button" title="Heading 1"><i data-lucide="heading-1"></i></button>
+              <button class="tool-btn" data-action="h2" type="button" title="Heading 2"><i data-lucide="heading-2"></i></button>
+              <button class="tool-btn" data-action="h3" type="button" title="Heading 3"><i data-lucide="heading-3"></i></button>
+              <button class="tool-btn" data-action="table" type="button" title="Tabel"><i data-lucide="table"></i></button>
+              <button class="tool-btn" data-action="list" type="button" title="Daftar"><i data-lucide="list"></i></button>
+              <button class="tool-btn" data-action="check" type="button" title="Daftar tugas"><i data-lucide="check-square"></i></button>
+              <button class="tool-btn" data-action="code" type="button" title="Kode"><i data-lucide="code"></i></button>
+              <button class="tool-btn" data-action="quote" type="button" title="Kutipan"><i data-lucide="quote"></i></button>
+              <button class="tool-btn" data-action="link" type="button" title="Tautan"><i data-lucide="link-2"></i></button>
+            </div>
+          </div>
+
+          <div class="bar-group">
+            <div class="segmented" role="group" aria-label="Mode tampilan">
+              <button class="view-btn active" data-view="split" type="button">Split</button>
+              <button class="view-btn" data-view="editor" type="button">Editor</button>
+              <button class="view-btn" data-view="preview" type="button">Preview</button>
+            </div>
+
+            <div class="export-group">
+              <button id="btn-copy-md" class="btn-soft" type="button" title="Salin Markdown">
+                <i data-lucide="copy"></i>
+                <span>Salin</span>
+              </button>
+              <button id="btn-download-md" class="btn-primary btn-compact" type="button" title="Unduh .md">
+                <i data-lucide="download"></i>
+                <span>Unduh .md</span>
+              </button>
+              <button id="btn-download-html" class="btn-soft" type="button" title="Unduh HTML">
+                HTML
+              </button>
+              <button id="btn-clear" class="btn-soft btn-danger" type="button" title="Bersihkan">
+                <i data-lucide="trash-2"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panes" id="panes-wrapper">
+          <div class="pane editor-pane" id="editor-pane">
+            <div class="pane-head">
+              <span class="pane-label">Markdown</span>
+              <div class="stats">
+                <span id="stat-words">0 kata</span>
+                <span id="stat-chars">0 karakter</span>
+                <span id="stat-lines">0 baris</span>
+              </div>
+            </div>
+            <div class="editor-wrap">
+              <div class="line-gutter" id="line-numbers" aria-hidden="true">1</div>
+              <textarea id="markdown-editor" spellcheck="false" placeholder="Tulis atau unggah dokumen untuk mulai…"></textarea>
+            </div>
+          </div>
+
+          <div class="resizer" id="panes-resizer" role="separator" aria-orientation="vertical" aria-label="Atur lebar panel"></div>
+
+          <div class="pane preview-pane" id="preview-pane">
+            <div class="pane-head">
+              <span class="pane-label">Preview</span>
+              <div class="pane-tools">
+                <button id="btn-sync-scroll" class="btn-mini active" type="button">Sync scroll</button>
+                <button id="btn-print" class="btn-mini" type="button">Cetak</button>
+              </div>
+            </div>
+            <div class="preview-wrap markdown-body" id="preview-container">
+              <div class="empty-state">
+                <p class="empty-title">Belum ada dokumen</p>
+                <p class="empty-sub">Unggah file, masukkan URL, atau mulai mengetik di editor.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- AI Vision Modal -->
+  <div id="ai-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ai-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 id="ai-modal-title">Pengaturan AI Vision</h2>
+        <button class="modal-close" id="btn-close-ai-modal" type="button" aria-label="Tutup">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="ai-api-key">OpenAI API Key</label>
+          <input type="password" id="ai-api-key" placeholder="sk-proj-…" autocomplete="off">
+          <span class="field-hint">Disimpan hanya di browser lokal Anda.</span>
+        </div>
+        <div class="field">
+          <label for="ai-model-select">Model</label>
+          <select id="ai-model-select">
+            <option value="gpt-4o" selected>gpt-4o</option>
+            <option value="gpt-4o-mini">gpt-4o-mini</option>
+            <option value="gpt-4-turbo">gpt-4-turbo</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="ai-custom-prompt">Instruksi khusus</label>
+          <textarea id="ai-custom-prompt" rows="3" placeholder="Opsional"></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button id="btn-clear-ai" class="btn-soft btn-danger" type="button">Hapus kunci</button>
+        <button id="btn-save-ai" class="btn-primary btn-compact" type="button">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- History Modal -->
+  <div id="history-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="history-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 id="history-modal-title">Riwayat</h2>
+        <button class="modal-close" id="btn-close-history-modal" type="button" aria-label="Tutup">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div id="history-list" class="history-list"></div>
+      </div>
+      <div class="modal-foot">
+        <button id="btn-clear-history" class="btn-soft btn-danger" type="button">Bersihkan riwayat</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-stack" aria-live="polite"></div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

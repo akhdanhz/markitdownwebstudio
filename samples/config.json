@@ -1,0 +1,19 @@
+{
+  "projectName": "MarkItDown Web Studio",
+  "version": "1.0.0",
+  "features": [
+    "Multi-format conversion",
+    "Real-time Markdown editor",
+    "URL parsing",
+    "Batch download"
+  ],
+  "supported_formats": [
+    "pdf",
+    "docx",
+    "xlsx",
+    "pptx",
+    "csv",
+    "json",
+    "audio"
+  ]
+}
